@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Dice — Roll Your Day</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0f14;
+      --surface: #13161f;
+      --surface2: #1b1f2a;
+      --border: #252934;
+      --accent: #f59e0b;
+      --accent-dim: rgba(245,158,11,0.12);
+      --accent-glow: rgba(245,158,11,0.35);
+      --text: #e8e3d9;
+      --text-muted: #52566a;
+      --text-faint: #383c4e;
+      --dice-face: #f9f6ef;
+      --dice-edge: #ddd8cc;
+      --cube-size: 200px;
+    }
+
+    body {
+      font-family: 'Syne', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 22px 36px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      z-index: 10;
+    }
+
+    .logo-mark {
+      width: 36px;
+      height: 36px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+      box-shadow: 0 0 18px var(--accent-glow);
+    }
+
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--text);
+    }
+
+    header h1 span {
+      color: var(--accent);
+    }
+
+    header p {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-left: auto;
+      letter-spacing: 0.04em;
+    }
+
+    /* ── Main layout ── */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      min-height: 0;
+    }
+
+    /* ── Tasks panel (left) ── */
+    .tasks-panel {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+
+    .panel-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.62rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .face-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 10px 4px 4px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      transition: border-color 0.3s, background 0.3s;
+    }
+
+    .face-row.is-rolled {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .dice-pip {
+      font-size: 1.6rem;
+      width: 34px;
+      text-align: center;
+      flex-shrink: 0;
+      line-height: 1;
+      transition: transform 0.3s;
+    }
+
+    .face-row.is-rolled .dice-pip {
+      transform: scale(1.15);
+    }
+
+    .face-input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.82rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .face-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(245,158,11,0.1);
+    }
+
+    .face-input::placeholder {
+      color: var(--text-faint);
+      font-style: italic;
+    }
+
+    /* ── Dice panel (right) ── */
+    .dice-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 44px;
+      padding: 48px 40px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Dot-grid background */
+    .dice-panel::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(circle, var(--text-faint) 1px, transparent 1px);
+      background-size: 32px 32px;
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    /* Ambient glow behind dice */
+    .dice-panel::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 320px;
+      height: 320px;
+      transform: translate(-50%, -60%);
+      background: radial-gradient(circle, rgba(245,158,11,0.07) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* ── 3D Cube ── */
+    .scene {
+      width: var(--cube-size);
+      height: var(--cube-size);
+      perspective: 700px;
+      perspective-origin: 50% 40%;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Static decorative tilt wrapper */
+    .cube-tilt {
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transform: rotateX(-12deg) rotateY(18deg);
+    }
+
+    /* JS-animated rotation */
+    .cube {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transform: rotateX(0deg) rotateY(0deg);
+      /* transition set by JS */
+    }
+
+    .face {
+      position: absolute;
+      width: var(--cube-size);
+      height: var(--cube-size);
+      background: var(--dice-face);
+      border: 2px solid var(--dice-edge);
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      padding: 18px;
+      overflow: hidden;
+      /* Top-light shading per face via box-shadow */
+    }
+
+    .face.front  {
+      transform: translateZ(calc(var(--cube-size) / 2));
+      box-shadow:
+        inset 0 3px 6px rgba(255,255,255,0.7),
+        inset 0 -2px 4px rgba(0,0,0,0.08),
+        0 20px 60px rgba(0,0,0,0.5);
+    }
+    .face.back   {
+      transform: rotateY(180deg) translateZ(calc(var(--cube-size) / 2));
+      box-shadow: inset 0 -2px 6px rgba(0,0,0,0.15), inset 0 2px 3px rgba(255,255,255,0.5);
+    }
+    .face.left   {
+      transform: rotateY(-90deg) translateZ(calc(var(--cube-size) / 2));
+      background: #f0ece3;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .face.right  {
+      transform: rotateY(90deg) translateZ(calc(var(--cube-size) / 2));
+      background: #f4f0e8;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.06);
+    }
+    .face.top    {
+      transform: rotateX(90deg) translateZ(calc(var(--cube-size) / 2));
+      background: #fdfbf7;
+      box-shadow: inset 0 2px 8px rgba(255,255,255,0.9), 0 -8px 24px rgba(245,158,11,0.1);
+    }
+    .face.bottom {
+      transform: rotateX(-90deg) translateZ(calc(var(--cube-size) / 2));
+      background: #ede9df;
+      box-shadow: inset 0 -2px 6px rgba(0,0,0,0.18);
+    }
+
+    .face-content {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: #2a2318;
+      text-align: center;
+      line-height: 1.45;
+      word-break: break-word;
+      max-width: 100%;
+    }
+
+    .face-content.is-empty {
+      font-size: 0.65rem;
+      color: #c2bdb3;
+      font-style: italic;
+      font-weight: 400;
+    }
+
+    .face-num {
+      position: absolute;
+      bottom: 7px;
+      right: 10px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.58rem;
+      color: #c5c0b5;
+      letter-spacing: 0.04em;
+    }
+
+    /* ── Roll button ── */
+    .roll-btn {
+      position: relative;
+      z-index: 1;
+      background: var(--accent);
+      color: #1c1000;
+      border: none;
+      border-radius: 14px;
+      padding: 15px 52px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 1rem;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.2s, box-shadow 0.2s, opacity 0.2s;
+      box-shadow: 0 4px 24px var(--accent-glow), 0 0 0 0px rgba(245,158,11,0.3);
+      user-select: none;
+    }
+
+    .roll-btn:hover:not(:disabled) {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 32px var(--accent-glow), 0 0 0 4px rgba(245,158,11,0.15);
+    }
+
+    .roll-btn:active:not(:disabled) {
+      transform: translateY(0px) scale(0.97);
+    }
+
+    .roll-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Spinner inside button while rolling */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .roll-btn .btn-icon {
+      display: inline-block;
+      margin-right: 6px;
+    }
+
+    .roll-btn.rolling .btn-icon {
+      animation: spin 0.5s linear infinite;
+    }
+
+    /* ── Result card ── */
+    .result-card {
+      position: relative;
+      z-index: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 28px;
+      text-align: center;
+      min-width: 280px;
+      max-width: 380px;
+      width: 100%;
+      opacity: 0;
+      transform: translateY(14px) scale(0.95);
+      transition: opacity 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  border-color 0.4s;
+      pointer-events: none;
+    }
+
+    .result-card.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      border-color: var(--accent);
+      box-shadow: 0 0 50px rgba(245,158,11,0.12);
+      pointer-events: all;
+    }
+
+    .result-eyebrow {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.62rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .result-task-text {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+
+    .result-face-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 10px;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 700px) {
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+      }
+      .tasks-panel {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 20px 16px;
+      }
+      .dice-panel {
+        gap: 32px;
+        padding: 40px 24px;
+      }
+      :root {
+        --cube-size: 160px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo-mark">🎲</div>
+    <h1>Task <span>Dice</span></h1>
+    <p>it's not random — it's fate&nbsp;&nbsp;</p>
+  </header>
+
+  <main>
+
+    <!-- ── Left: task inputs ── -->
+    <div class="tasks-panel">
+      <div class="panel-label">Your 6 Tasks — type & it saves</div>
+
+      <div class="face-row" id="row-1">
+        <div class="dice-pip">⚀</div>
+        <input class="face-input" type="text" id="face-1" placeholder="What's task one?" maxlength="72" />
+      </div>
+      <div class="face-row" id="row-2">
+        <div class="dice-pip">⚁</div>
+        <input class="face-input" type="text" id="face-2" placeholder="What's task two?" maxlength="72" />
+      </div>
+      <div class="face-row" id="row-3">
+        <div class="dice-pip">⚂</div>
+        <input class="face-input" type="text" id="face-3" placeholder="What's task three?" maxlength="72" />
+      </div>
+      <div class="face-row" id="row-4">
+        <div class="dice-pip">⚃</div>
+        <input class="face-input" type="text" id="face-4" placeholder="What's task four?" maxlength="72" />
+      </div>
+      <div class="face-row" id="row-5">
+        <div class="dice-pip">⚄</div>
+        <input class="face-input" type="text" id="face-5" placeholder="What's task five?" maxlength="72" />
+      </div>
+      <div class="face-row" id="row-6">
+        <div class="dice-pip">⚅</div>
+        <input class="face-input" type="text" id="face-6" placeholder="What's task six?" maxlength="72" />
+      </div>
+    </div>
+
+    <!-- ── Right: dice + roll ── -->
+    <div class="dice-panel">
+
+      <div class="scene">
+        <div class="cube-tilt">
+          <div class="cube" id="cube">
+
+            <div class="face front">
+              <span class="face-content is-empty" id="display-1">Task 1</span>
+              <span class="face-num">1</span>
+            </div>
+            <div class="face back">
+              <span class="face-content is-empty" id="display-2">Task 2</span>
+              <span class="face-num">2</span>
+            </div>
+            <!-- left face = rotateY(-90) → to show it: cube rotateY(+90) -->
+            <div class="face left">
+              <span class="face-content is-empty" id="display-3">Task 3</span>
+              <span class="face-num">3</span>
+            </div>
+            <!-- right face = rotateY(+90) → to show it: cube rotateY(-90) -->
+            <div class="face right">
+              <span class="face-content is-empty" id="display-4">Task 4</span>
+              <span class="face-num">4</span>
+            </div>
+            <!-- top face = rotateX(+90) → to show it: cube rotateX(-90) -->
+            <div class="face top">
+              <span class="face-content is-empty" id="display-5">Task 5</span>
+              <span class="face-num">5</span>
+            </div>
+            <!-- bottom face = rotateX(-90) → to show it: cube rotateX(+90) -->
+            <div class="face bottom">
+              <span class="face-content is-empty" id="display-6">Task 6</span>
+              <span class="face-num">6</span>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <button class="roll-btn" id="rollBtn">
+        <span class="btn-icon">🎲</span> ROLL THE DICE
+      </button>
+
+      <div class="result-card" id="resultCard">
+        <div class="result-eyebrow">The dice have spoken</div>
+        <div class="result-task-text" id="resultText">—</div>
+        <div class="result-face-label" id="resultMeta"></div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    // ─── Face targets ─────────────────────────────────────────────────────────
+    // To show each face, apply this rotation to the cube.
+    // front: (0,0), back: (0,180), left-face: (0,90), right-face: (0,-90),
+    // top-face: (-90,0), bottom-face: (90,0)
+    const FACE_TARGETS = [
+      { x:   0, y:   0 },  // 1 front
+      { x:   0, y: 180 },  // 2 back
+      { x:   0, y:  90 },  // 3 left face
+      { x:   0, y: -90 },  // 4 right face
+      { x: -90, y:   0 },  // 5 top face
+      { x:  90, y:   0 },  // 6 bottom face
+    ];
+
+    const PIPS = ['⚀','⚁','⚂','⚃','⚄','⚅'];
+
+    const cube      = document.getElementById('cube');
+    const rollBtn   = document.getElementById('rollBtn');
+    const resultCard = document.getElementById('resultCard');
+    const resultText = document.getElementById('resultText');
+    const resultMeta = document.getElementById('resultMeta');
+
+    // Accumulated rotations (avoids snap-back between rolls)
+    let accumX = 0;
+    let accumY = 0;
+    let currentFace = 0;   // index 0–5
+    let isRolling   = false;
+    let hasRolled   = false;
+
+    // ─── Load & save tasks ────────────────────────────────────────────────────
+    function loadTasks() {
+      for (let i = 1; i <= 6; i++) {
+        const saved = localStorage.getItem(`taskdice-face-${i}`) || '';
+        document.getElementById(`face-${i}`).value = saved;
+        syncFaceDisplay(i, saved);
+      }
+    }
+
+    function syncFaceDisplay(num, text) {
+      const el = document.getElementById(`display-${num}`);
+      if (text.trim()) {
+        el.textContent = text.trim();
+        el.classList.remove('is-empty');
+      } else {
+        el.textContent = `Task ${num}`;
+        el.classList.add('is-empty');
+      }
+    }
+
+    for (let i = 1; i <= 6; i++) {
+      document.getElementById(`face-${i}`).addEventListener('input', function() {
+        localStorage.setItem(`taskdice-face-${this.id.split('-')[1]}`, this.value);
+        syncFaceDisplay(i, this.value);
+      });
+    }
+
+    // ─── Roll logic ───────────────────────────────────────────────────────────
+    function rollDice() {
+      if (isRolling) return;
+      isRolling = true;
+
+      rollBtn.disabled = true;
+      rollBtn.classList.add('rolling');
+      rollBtn.innerHTML = '<span class="btn-icon">⟳</span> ROLLING…';
+
+      // Pick random face (0–5)
+      const newFace = Math.floor(Math.random() * 6);
+      const newTarget = FACE_TARGETS[newFace];
+
+      if (!hasRolled) {
+        // First roll: go from visual (0,0) + extra spins to target
+        accumX = newTarget.x + 720;
+        accumY = newTarget.y + 720;
+        hasRolled = true;
+      } else {
+        const curTarget = FACE_TARGETS[currentFace];
+        const dx = newTarget.x - curTarget.x;
+        const dy = newTarget.y - curTarget.y;
+        accumX += dx + 720;
+        accumY += dy + 720;
+      }
+
+      currentFace = newFace;
+
+      cube.style.transition = 'transform 1.35s cubic-bezier(0.2, 0.82, 0.3, 1)';
+      cube.style.transform   = `rotateX(${accumX}deg) rotateY(${accumY}deg)`;
+
+      setTimeout(() => {
+        // Update result card
+        const faceNum  = newFace + 1;
+        const taskText = document.getElementById(`face-${faceNum}`).value.trim();
+        resultText.textContent = taskText || `(Face ${faceNum} is empty — add a task!)`;
+        resultMeta.textContent = `${PIPS[newFace]}  Face ${faceNum}`;
+
+        resultCard.classList.add('show');
+
+        // Highlight the rolled row in the sidebar
+        document.querySelectorAll('.face-row').forEach(r => r.classList.remove('is-rolled'));
+        document.getElementById(`row-${faceNum}`).classList.add('is-rolled');
+
+        rollBtn.disabled = false;
+        rollBtn.classList.remove('rolling');
+        rollBtn.innerHTML = '<span class="btn-icon">🎲</span> ROLL AGAIN';
+        isRolling = false;
+      }, 1380);
+    }
+
+    rollBtn.addEventListener('click', rollDice);
+
+    // Space bar also rolls — feels good
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        rollDice();
+      }
+    });
+
+    // ─── Init ─────────────────────────────────────────────────────────────────
+    cube.style.transition = 'none';
+    cube.style.transform   = 'rotateX(0deg) rotateY(0deg)';
+    loadTasks();
+  </script>
+
+</body>
+</html>
